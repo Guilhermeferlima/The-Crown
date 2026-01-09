@@ -1,0 +1,31 @@
+/* Style.css */
+
+/* Impede o scroll enquanto a tela de mesa estiver aberta */
+body:has(#setup-mesa:not(.hidden)) {
+    overflow: hidden;
+}
+
+#setup-mesa {
+    background-image: radial-gradient(circle at center, #ffffff 0%, #fff7ed 100%);
+}
+
+#mesa-input::placeholder {
+    color: #cbd5e1;
+    font-weight: normal;
+    font-size: 1rem;
+}
+
+/* Garante que o conteúdo principal tenha espaço para o footer não cobrir o último item */
+main {
+    min-height: calc(100vh - 150px);
+    padding-bottom: 100px;
+}
+
+@keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+}
+
+.animate-slide-up {
+    animation: slideUp 0.3s ease-out;
+}
