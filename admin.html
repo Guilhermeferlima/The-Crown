@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Admin - Menu Digital</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body class="bg-gray-100 p-4 pb-20">
+
+    <header class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-800">Painel Administrativo</h1>
+        <p class="text-gray-500">Gerencie cardápio e vendas</p>
+    </header>
+
+    <section class="bg-white rounded-2xl p-6 shadow-sm mb-8">
+        <h2 class="text-xl font-bold mb-4 flex items-center">
+            <i class="fas fa-plus-circle mr-2 text-orange-500"></i> Novo Produto
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <input type="text" id="add-nome" placeholder="Nome do item" class="border p-3 rounded-xl">
+            <input type="number" id="add-preco" placeholder="Preço (R$)" class="border p-3 rounded-xl">
+            <select id="add-categoria" class="border p-3 rounded-xl">
+                <option value="entradas">Entradas</option>
+                <option value="pizzas">Pizzas</option>
+                <option value="mexicana">Mexicana</option>
+                <option value="bebidas">Bebidas</option>
+            </select>
+            <button onclick="admin.adicionarProduto()" class="bg-green-500 text-white font-bold rounded-xl p-3 hover:bg-green-600">ADICIONAR</button>
+        </div>
+    </section>
+
+    <section class="bg-white rounded-2xl shadow-sm overflow-hidden mb-8">
+        <table class="w-full text-left border-collapse">
+            <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+                <tr>
+                    <th class="p-4">Produto</th>
+                    <th class="p-4">Categoria</th>
+                    <th class="p-4">Preço</th>
+                    <th class="p-4 text-center">Ações</th>
+                </tr>
+            </thead>
+            <tbody id="tabela-cardapio-admin">
+                </tbody>
+        </table>
+    </section>
+
+    <section class="bg-white rounded-2xl p-6 shadow-sm">
+        <h2 class="text-xl font-bold mb-4">Vendas por Mesa</h2>
+        <div id="vendas-mesas" class="space-y-4">
+            </div>
+        <div class="mt-8 border-t pt-4">
+            <h3 class="text-2xl font-bold">Total em Caixa: <span id="total-geral-caixa" class="text-green-600">R$ 0,00</span></h3>
+            <button onclick="admin.limparVendas()" class="mt-4 text-red-500 text-sm font-medium underline">Zerar relatório de vendas</button>
+        </div>
+    </section>
+
+    <script src="admin.js"></script>
+</body>
+</html>
