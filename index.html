@@ -10,72 +10,125 @@
 </head>
 <body class="bg-gray-100 pb-24">
 
+    <!-- Tela inicial: número da mesa -->
     <section id="setup-mesa" class="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center p-6 text-center">
         <div class="w-full max-w-sm">
             <i class="fas fa-utensils text-5xl text-orange-500 mb-6"></i>
             <h1 class="text-3xl font-bold mb-2">Bem-vindo!</h1>
             <p class="text-gray-500 mb-8">Digite o número da mesa para começar.</p>
-            <input type="number" id="mesa-input" placeholder="Ex: 05" class="border-2 border-orange-200 focus:border-orange-500 outline-none p-4 rounded-2xl w-full mb-4 text-center text-2xl font-bold transition-all">
-            <button id="btn-abrir-comanda" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-8 rounded-2xl shadow-lg w-full transition-transform active:scale-95">ABRIR COMANDA</button>
+            <input type="number" id="mesa-input"
+                   placeholder="Ex: 05"
+                   class="border-2 border-orange-200 focus:border-orange-500 outline-none p-4 rounded-2xl w-full mb-4 text-center text-2xl font-bold transition-all">
+            <button id="btn-abrir-comanda"
+                    class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-8 rounded-2xl shadow-lg w-full transition-transform active:scale-95">
+                ABRIR COMANDA
+            </button>
         </div>
     </section>
 
+    <!-- Header com categorias -->
     <header id="header-menu" class="bg-white shadow-sm sticky top-0 z-40 hidden">
-        <div class="flex overflow-x-auto p-4 space-x-4 border-b" id="menu-categorias">
-            <button data-cat="entradas" class="cat-btn font-semibold text-orange-600">Entradas</button>
-            <button data-cat="pizzas" class="cat-btn font-semibold">Pizzas</button>
-            <button data-cat="mexicana" class="cat-btn font-semibold">Mexicana</button>
-            <button data-cat="bebidas" class="cat-btn font-semibold">Bebidas</button>
+        <div class="flex items-center justify-between px-4 py-2 border-b">
+            <span id="label-mesa" class="text-sm font-bold text-orange-500 bg-orange-50 px-3 py-1 rounded-full"></span>
+        </div>
+        <div class="flex overflow-x-auto p-3 space-x-3" id="menu-categorias">
+            <button data-cat="entradas" class="cat-btn font-semibold text-orange-600 whitespace-nowrap">Entradas</button>
+            <button data-cat="pizzas" class="cat-btn font-semibold whitespace-nowrap">Pizzas</button>
+            <button data-cat="mexicana" class="cat-btn font-semibold whitespace-nowrap">Mexicana</button>
+            <button data-cat="bebidas" class="cat-btn font-semibold whitespace-nowrap">Bebidas</button>
         </div>
     </header>
 
     <main id="lista-produtos" class="p-4 space-y-4 hidden"></main>
 
+    <!-- Footer fixo -->
     <footer id="footer-menu" class="fixed bottom-0 left-0 right-0 bg-white border-t p-2 flex justify-between items-center shadow-2xl hidden h-20">
-        <button onclick="alert('Garçom chamado!')" class="flex-1 flex flex-col items-center justify-center text-gray-600 active:text-orange-500">
+        <button onclick="chamarGarcom()" class="flex-1 flex flex-col items-center justify-center text-gray-600 active:text-orange-500">
             <i class="fas fa-bell text-xl"></i>
             <span class="text-[10px] mt-1 font-medium">Garçom</span>
         </button>
-
         <div class="flex-1 flex justify-center">
             <button id="btn-finalizar" class="relative bg-orange-500 text-white w-16 h-16 rounded-full -top-6 border-4 border-gray-100 shadow-lg flex items-center justify-center active:scale-90 transition-transform">
                 <i class="fas fa-shopping-cart text-2xl"></i>
                 <span id="badge-carrinho" class="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-bold rounded-full h-5 w-5 flex items-center justify-center border-2 border-white">0</span>
             </button>
         </div>
-
-        <button onclick="alert('Solicitando conta...')" class="flex-1 flex flex-col items-center justify-center text-gray-600 active:text-orange-500">
+        <button onclick="pedirConta()" class="flex-1 flex flex-col items-center justify-center text-gray-600 active:text-orange-500">
             <i class="fas fa-file-invoice-dollar text-xl"></i>
             <span class="text-[10px] mt-1 font-medium">Conta</span>
         </button>
     </footer>
 
+    <!-- Modal Carrinho -->
     <div id="modal-carrinho" class="fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-end justify-center hidden">
-        <div class="bg-white w-full max-w-lg rounded-t-3xl p-6 shadow-2xl flex flex-col max-h-[90vh]">
+        <div class="bg-white w-full max-w-lg rounded-t-3xl p-6 shadow-2xl flex flex-col max-h-[90vh] animate-slide-up">
             <div class="flex justify-between items-center mb-4 border-b pb-2">
                 <h2 class="text-2xl font-bold text-gray-800">Seu Pedido</h2>
-                <button id="fechar-modal" class="text-gray-400 text-3xl">&times;</button>
+                <button id="fechar-modal" class="text-gray-400 text-3xl leading-none">&times;</button>
             </div>
-
-            <div id="itens-carrinho" class="overflow-y-auto mb-4 flex-1">
-                </div>
-
+            <div id="itens-carrinho" class="overflow-y-auto mb-4 flex-1"></div>
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 mb-1">Alguma observação?</label>
-                <textarea id="obs-pedido" placeholder="Ex: Sem cebola, gelo e limão..." class="w-full border rounded-xl p-3 text-sm bg-gray-50 focus:ring-2 focus:ring-orange-500 outline-none"></textarea>
+                <textarea id="obs-pedido"
+                          placeholder="Ex: Sem cebola, gelo e limão..."
+                          class="w-full border rounded-xl p-3 text-sm bg-gray-50 focus:ring-2 focus:ring-orange-500 outline-none resize-none h-20"></textarea>
             </div>
-
             <div class="border-t pt-4">
-                <div class="flex justify-between items-center mb-6">
+                <div class="flex justify-between items-center mb-4">
                     <span class="text-gray-500 font-semibold text-lg">Total:</span>
                     <span id="total-carrinho" class="text-2xl font-bold text-orange-600">R$ 0,00</span>
                 </div>
-                <button id="confirmar-pedido" class="bg-orange-500 w-full text-white font-bold py-4 rounded-2xl shadow-lg hover:bg-orange-600 active:scale-95 transition-all">
-                    ENVIAR PEDIDO
+                <button id="confirmar-pedido"
+                        class="bg-orange-500 w-full text-white font-bold py-4 rounded-2xl shadow-lg hover:bg-orange-600 active:scale-95 transition-all">
+                    <i class="fas fa-paper-plane mr-2"></i> ENVIAR PEDIDO
                 </button>
             </div>
         </div>
     </div>
+
+    <!-- ── Firebase ─────────────────────────────────────────────────────── -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script>
+        // ⚠️ Substitua pelos dados do seu projeto no Console do Firebase
+        const firebaseConfig = {
+  apiKey: "AIzaSyA7eSsJzHWW0K-eYKHNhRTDtJZ8Z5OCGc0",
+  authDomain: "hunger-and-food.firebaseapp.com",
+  databaseURL: "https://hunger-and-food-default-rtdb.firebaseio.com",
+  projectId: "hunger-and-food",
+  storageBucket: "hunger-and-food.firebasestorage.app",
+  messagingSenderId: "115214110054",
+  appId: "1:115214110054:web:aecae3e91393b701478ca7",
+  measurementId: "G-R3FD0GF0V9"
+};
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+    </script>
+
+    <script>
+        // Helpers globais do footer
+        function chamarGarcom() {
+            if (typeof mesaAtual !== 'undefined' && mesaAtual) {
+                db.collection('notificacoes').add({
+                    tipo: 'garcom',
+                    mesa: mesaAtual,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                alert('🔔 Garçom chamado! Aguarde um momento.');
+            }
+        }
+        function pedirConta() {
+            if (typeof mesaAtual !== 'undefined' && mesaAtual) {
+                db.collection('notificacoes').add({
+                    tipo: 'conta',
+                    mesa: mesaAtual,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                alert('💰 Solicitação de conta enviada! Aguarde.');
+            }
+        }
+    </script>
 
     <script src="section.js"></script>
 </body>

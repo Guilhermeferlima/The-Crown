@@ -6,56 +6,219 @@
     <title>Painel Admin - Menu Digital</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        /* Pulso no badge de pedidos ativos */
+        @keyframes pulse-ring {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.8); opacity: 0; }
+        }
+        .pulse::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background: #ef4444;
+            animation: pulse-ring 1.2s ease-out infinite;
+        }
+        /* Indicador de conexão */
+        .dot-online  { background: #22c55e; }
+        .dot-offline { background: #ef4444; }
+        .dot-connecting { background: #f59e0b; animation: blink 1s infinite; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    </style>
 </head>
-<body class="bg-gray-100 p-4 pb-20">
+<body class="bg-gray-100 min-h-screen">
 
-    <header class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-800">Painel Administrativo</h1>
-        <p class="text-gray-500">Gerencie cardápio e vendas</p>
+    <div id="login-screen" class="fixed inset-0 bg-orange-500 z-[100] flex items-center justify-center p-4">
+    <div class="bg-white p-8 rounded-3xl shadow-2xl w-full max-w-md">
+        <div class="text-center mb-8">
+            <i class="fas fa-lock text-4 orange-500 text-4xl mb-4"></i>
+            <h2 class="text-2xl font-black text-gray-800">Acesso Restrito</h2>
+            <p class="text-gray-500 text-sm">Identifique-se para gerenciar o menu</p>
+        </div>
+        <div class="space-y-4">
+            <input type="email" id="login-email" placeholder="E-mail" class="w-full p-4 border rounded-2xl outline-none focus:ring-2 focus:ring-orange-500">
+            <input type="password" id="login-senha" placeholder="Senha" class="w-full p-4 border rounded-2xl outline-none focus:ring-2 focus:ring-orange-500">
+            <button onclick="fazerLogin()" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 rounded-2xl transition-all shadow-lg shadow-orange-200">
+                ENTRAR NO PAINEL
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="admin-content" class="hidden">
+    </div>
+
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+
+    <!-- ── Header ─────────────────────────────────────────────────────────── -->
+    <header class="bg-white shadow-sm sticky top-0 z-40 px-6 py-4 flex justify-between items-center">
+        <div>
+            <h1 class="text-2xl font-black text-gray-800 flex items-center gap-2">
+                <i class="fas fa-utensils text-orange-500"></i> ADM FOOD
+            </h1>
+            <p class="text-gray-400 text-xs mt-0.5">Gerencia de sistema</p>
+        </div>
+        <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2 bg-gray-50 px-3 py-1.5 rounded-full border">
+        <div id="status-dot" class="w-2.5 h-2.5 rounded-full dot-connecting relative"></div>
+        <span id="status-txt" class="text-xs font-semibold text-gray-500">Conectando...</span>
+    </div>
+        <button onclick="fazerLogout()" class="text-gray-400 hover:text-red-500 text-sm font-medium transition-colors p-2">
+        <i class="fas fa-sign-out-alt"></i> Sair
+    </button>
+</div>
     </header>
 
-    <section class="bg-white rounded-2xl p-6 shadow-sm mb-8">
-        <h2 class="text-xl font-bold mb-4 flex items-center">
-            <i class="fas fa-plus-circle mr-2 text-orange-500"></i> Novo Produto
-        </h2>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <input type="text" id="add-nome" placeholder="Nome do item" class="border p-3 rounded-xl">
-            <input type="number" id="add-preco" placeholder="Preço (R$)" class="border p-3 rounded-xl">
-            <select id="add-categoria" class="border p-3 rounded-xl">
-                <option value="entradas">Entradas</option>
-                <option value="pizzas">Pizzas</option>
-                <option value="mexicana">Mexicana</option>
-                <option value="bebidas">Bebidas</option>
-            </select>
-            <button onclick="admin.adicionarProduto()" class="bg-green-500 text-white font-bold rounded-xl p-3 hover:bg-green-600">ADICIONAR</button>
-        </div>
-    </section>
+    <div class="max-w-5xl mx-auto p-4 md:p-6 space-y-6 pb-24">
 
-    <section class="bg-white rounded-2xl shadow-sm overflow-hidden mb-8">
-        <table class="w-full text-left border-collapse">
-            <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
-                <tr>
-                    <th class="p-4">Produto</th>
-                    <th class="p-4">Categoria</th>
-                    <th class="p-4">Preço</th>
-                    <th class="p-4 text-center">Ações</th>
-                </tr>
-            </thead>
-            <tbody id="tabela-cardapio-admin">
-                </tbody>
-        </table>
-    </section>
-
-    <section class="bg-white rounded-2xl p-6 shadow-sm">
-        <h2 class="text-xl font-bold mb-4">Vendas por Mesa</h2>
-        <div id="vendas-mesas" class="space-y-4">
+        <!-- ── Adicionar Produto ────────────────────────────────────────── -->
+        <section class="bg-white rounded-2xl p-6 shadow-sm">
+            <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+                <i class="fas fa-plus-circle text-orange-500"></i> Novo Produto
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                <input type="text" id="add-nome"
+                       placeholder="Nome do item"
+                       class="border border-gray-200 p-3 rounded-xl focus:border-orange-400 outline-none transition-colors">
+                <input type="number" id="add-preco"
+                       placeholder="Preço (R$)" step="0.01" min="0"
+                       class="border border-gray-200 p-3 rounded-xl focus:border-orange-400 outline-none transition-colors">
+                <select id="add-categoria"
+                        class="border border-gray-200 p-3 rounded-xl focus:border-orange-400 outline-none transition-colors bg-white">
+                    <option value="entradas">Entradas</option>
+                    <option value="pizzas">Pizzas</option>
+                    <option value="mexicana">Mexicana</option>
+                    <option value="bebidas">Bebidas</option>
+                </select>
+                <button onclick="adicionarProduto()"
+                        class="bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold rounded-xl p-3 transition-all shadow-sm">
+                    <i class="fas fa-plus mr-1"></i> ADICIONAR
+                </button>
             </div>
-        <div class="mt-8 border-t pt-4">
-            <h3 class="text-2xl font-bold">Total em Caixa: <span id="total-geral-caixa" class="text-green-600">R$ 0,00</span></h3>
-            <button onclick="admin.limparVendas()" class="mt-4 text-red-500 text-sm font-medium underline">Zerar relatório de vendas</button>
-        </div>
-    </section>
+        </section>
 
+        <!-- ── Tabela de Cardápio ───────────────────────────────────────── -->
+        <section class="bg-white rounded-2xl shadow-sm overflow-hidden">
+            <div class="flex justify-between items-center px-6 py-4 border-b bg-gray-50">
+                <h2 class="font-bold text-gray-700 flex items-center gap-2">
+                    <i class="fas fa-book-open text-gray-400"></i> Cardápio
+                </h2>
+                <span class="text-xs text-gray-400">Atualiza automaticamente</span>
+            </div>
+            <table class="w-full text-left">
+                <thead class="text-gray-400 uppercase text-xs bg-gray-50 border-b">
+                    <tr>
+                        <th class="px-6 py-3">Produto</th>
+                        <th class="px-6 py-3">Categoria</th>
+                        <th class="px-6 py-3">Preço</th>
+                        <th class="px-6 py-3 text-center">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tabela-cardapio-admin">
+                    <tr><td colspan="4" class="p-6 text-center text-gray-400">
+                        <i class="fas fa-circle-notch fa-spin mr-2"></i> Carregando cardápio...
+                    </td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- ── Pedidos em Aberto ────────────────────────────────────────── -->
+        <section class="bg-white rounded-2xl shadow-sm overflow-hidden">
+            <div class="flex justify-between items-center px-6 py-4 border-b bg-gray-50">
+                <h2 class="font-bold text-gray-700 flex items-center gap-2">
+                    <i class="fas fa-fire text-orange-400"></i> Pedidos Ativos
+                    <span id="contador-pedidos" class="hidden relative"></span>
+                </h2>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-green-600 font-semibold bg-green-50 px-2 py-1 rounded-full">
+                        <i class="fas fa-bolt mr-1"></i>Tempo real
+                    </span>
+                </div>
+            </div>
+            <div id="vendas-mesas" class="p-4 space-y-4">
+                <div class="flex flex-col items-center justify-center py-12 text-gray-400">
+                    <i class="fas fa-circle-notch fa-spin text-3xl mb-3 opacity-30"></i>
+                    <p class="italic text-sm">Aguardando pedidos...</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── Caixa / Totais ───────────────────────────────────────────── -->
+        <section class="bg-white rounded-2xl p-6 shadow-sm">
+            <div class="flex justify-between items-center">
+                <div>
+                    <p class="text-gray-400 text-sm font-semibold uppercase tracking-wide">Total em Caixa</p>
+                    <h3 class="text-4xl font-black text-green-600 font-mono mt-1" id="total-geral-caixa">R$ 0,00</h3>
+                    <p class="text-xs text-gray-400 mt-1">Soma de todas as mesas abertas</p>
+                </div>
+                <button onclick="limparHistorico()"
+                        class="text-gray-400 hover:text-red-500 text-sm underline transition-colors">
+                    <i class="fas fa-trash-alt mr-1"></i> Apagar histórico fechado
+                </button>
+            </div>
+        </section>
+
+    </div><!-- /max-w -->
+
+    <!-- ── Firebase ────────────────────────────────────────────────────────── -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script>
+        // ⚠️ Substitua pelos dados do seu projeto no Console do Firebase
+        const firebaseConfig = {
+  apiKey: "AIzaSyA7eSsJzHWW0K-eYKHNhRTDtJZ8Z5OCGc0",
+  authDomain: "hunger-and-food.firebaseapp.com",
+  databaseURL: "https://hunger-and-food-default-rtdb.firebaseio.com",
+  projectId: "hunger-and-food",
+  storageBucket: "hunger-and-food.firebasestorage.app",
+  messagingSenderId: "115214110054",
+  appId: "1:115214110054:web:aecae3e91393b701478ca7",
+  measurementId: "G-R3FD0GF0V9"
+};
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // ── Indicador de conexão em tempo real ──────────────────────────
+        const dot = document.getElementById('status-dot');
+        const txt = document.getElementById('status-txt');
+
+        db.enableNetwork().then(() => {
+            dot.className = 'w-2.5 h-2.5 rounded-full dot-online relative';
+            txt.textContent = 'Online';
+            txt.className = 'text-xs font-semibold text-green-600';
+        }).catch(() => {
+            dot.className = 'w-2.5 h-2.5 rounded-full dot-offline relative';
+            txt.textContent = 'Offline';
+        });
+    </script>
     <script src="admin.js"></script>
+
+    <div id="modal-editar" class="fixed inset-0 bg-black/50 z-[100] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl">
+        <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+            <i class="fas fa-edit text-orange-500"></i> Editar Produto
+        </h2>
+        <div class="space-y-4">
+            <input type="hidden" id="edit-id">
+            <div>
+                <label class="block text-xs font-bold text-gray-400 mb-1 uppercase">Nome</label>
+                <input type="text" id="edit-nome" class="w-full border p-3 rounded-xl focus:ring-2 focus:ring-orange-500 outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-bold text-gray-400 mb-1 uppercase">Preço (R$)</label>
+                <input type="number" id="edit-preco" step="0.01" class="w-full border p-3 rounded-xl focus:ring-2 focus:ring-orange-500 outline-none">
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="fecharModalEdicao()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-3 rounded-xl transition-colors">CANCELAR</button>
+                <button onclick="salvarEdicao()" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-xl transition-colors shadow-lg shadow-orange-200">SALVAR</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 </body>
 </html>
