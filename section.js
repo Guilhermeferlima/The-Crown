@@ -1,28 +1,187 @@
-// section.js - Lógica do Menu Digital para o Cliente
+// section.js — Menu Digital (Cliente + Painel Garçom)
 
 let mesaAtual = null;
+window.mesaAtual = null;
 let carrinho = [];
-
-// ─── Produtos do cardápio (carregados do Firestore) ──────────────────────────
 let produtosCache = {};
 
-// ─── Setup da Mesa ───────────────────────────────────────────────────────────
-document.getElementById('btn-abrir-comanda').addEventListener('click', () => {
-    const input = document.getElementById('mesa-input').value.trim();
-    if (!input || isNaN(input) || parseInt(input) <= 0) {
+// ─────────────────────────────────────────────────────────────────────────────
+// INICIALIZAÇÃO — decide qual fluxo mostrar
+// ─────────────────────────────────────────────────────────────────────────────
+(function init() {
+    const params = new URLSearchParams(window.location.search);
+    const mesaParam = params.get('mesa');
+
+    if (mesaParam && !isNaN(mesaParam) && parseInt(mesaParam) > 0) {
+        // ── Fluxo CLIENTE: veio de um QR Code ──
+        mesaAtual = mesaParam;
+        window.mesaAtual = mesaAtual;
+        abrirMenuCliente(mesaAtual);
+    }
+    // Caso contrário, permanece na tela de login (já visível por padrão)
+})();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LOGIN DO GARÇOM
+// ─────────────────────────────────────────────────────────────────────────────
+document.getElementById('btn-login').addEventListener('click', realizarLogin);
+
+document.getElementById('login-senha').addEventListener('keydown', e => {
+    if (e.key === 'Enter') realizarLogin();
+});
+
+async function realizarLogin() {
+    const usuario = document.getElementById('login-usuario').value.trim();
+    const senha   = document.getElementById('login-senha').value.trim();
+    const erroEl  = document.getElementById('login-erro');
+    const erroMsg = document.getElementById('login-erro-msg');
+
+    erroEl.classList.add('hidden');
+
+    if (!usuario || !senha) {
+        erroMsg.textContent = 'Preencha todos os campos.';
+        erroEl.classList.remove('hidden');
+        return;
+    }
+
+    const btn = document.getElementById('btn-login');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i> Verificando...';
+
+    try {
+        // Busca na coleção "garcons" por usuario + senha
+        const snap = await db.collection('garcons')
+            .where('usuario', '==', usuario)
+            .where('senha', '==', senha)
+            .get();
+
+        if (!snap.empty) {
+            const garcom = snap.docs[0].data();
+            erroEl.classList.add('hidden');
+            document.getElementById('setup-login').classList.add('hidden');
+            document.getElementById('waiter-dashboard').classList.remove('hidden');
+            document.getElementById('label-garcom-logado').textContent =
+                `Olá, ${garcom.nome || usuario}!`;
+        } else {
+            erroMsg.textContent = 'Usuário ou senha incorretos.';
+            erroEl.classList.remove('hidden');
+        }
+    } catch (err) {
+        console.error('Erro no login:', err);
+        erroMsg.textContent = 'Erro de conexão. Tente novamente.';
+        erroEl.classList.remove('hidden');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = 'ENTRAR';
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LOGOUT
+// ─────────────────────────────────────────────────────────────────────────────
+document.getElementById('btn-logout').addEventListener('click', () => {
+    if (!confirm('Deseja sair do painel?')) return;
+    document.getElementById('waiter-dashboard').classList.add('hidden');
+    document.getElementById('setup-login').classList.remove('hidden');
+    document.getElementById('login-usuario').value = '';
+    document.getElementById('login-senha').value = '';
+    document.getElementById('qr-container').classList.add('hidden');
+    document.getElementById('input-mesa-qr').value = '';
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GERAÇÃO DO QR CODE
+// ─────────────────────────────────────────────────────────────────────────────
+document.getElementById('btn-gerar-qr').addEventListener('click', gerarQRCode);
+document.getElementById('input-mesa-qr').addEventListener('keydown', e => {
+    if (e.key === 'Enter') gerarQRCode();
+});
+
+function gerarQRCode() {
+    const mesa = document.getElementById('input-mesa-qr').value.trim();
+
+    if (!mesa || isNaN(mesa) || parseInt(mesa) <= 0) {
         alert('⚠️ Digite um número de mesa válido!');
         return;
     }
-    mesaAtual = input;
-    document.getElementById('label-mesa').textContent = `Mesa ${mesaAtual}`;
-    document.getElementById('setup-mesa').classList.add('hidden');
+
+    // Monta a URL que o cliente vai acessar
+    const url = `${window.location.origin}${window.location.pathname}?mesa=${mesa}`;
+
+    // Limpa QR anterior
+    const qrEl = document.getElementById('qrcode');
+    qrEl.innerHTML = '';
+
+    new QRCode(qrEl, {
+        text: url,
+        width: 220,
+        height: 220,
+        colorDark:  '#1f2937',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+    });
+
+    document.getElementById('label-mesa-qr').textContent = `Mesa ${mesa}`;
+    document.getElementById('qr-container').classList.remove('hidden');
+
+    // Scroll suave até o QR
+    setTimeout(() => {
+        document.getElementById('qr-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// IMPRIMIR COMANDA
+// ─────────────────────────────────────────────────────────────────────────────
+document.getElementById('btn-imprimir-qr').addEventListener('click', () => {
+    const mesa = document.getElementById('input-mesa-qr').value.trim();
+    const url  = `${window.location.origin}${window.location.pathname}?mesa=${mesa}`;
+
+    // Gera QR na área de impressão
+    const printQrEl = document.getElementById('print-qrcode');
+    printQrEl.innerHTML = '';
+    new QRCode(printQrEl, {
+        text: url,
+        width: 260,
+        height: 260,
+        colorDark:  '#000000',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+    });
+
+    document.getElementById('print-label-mesa').textContent = `Mesa ${mesa}`;
+    document.getElementById('print-area').classList.remove('hidden');
+
+    setTimeout(() => {
+        window.print();
+        document.getElementById('print-area').classList.add('hidden');
+    }, 300);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BOTÃO "NOVA MESA" — limpa o QR e foca no input
+// ─────────────────────────────────────────────────────────────────────────────
+document.getElementById('btn-nova-mesa').addEventListener('click', () => {
+    document.getElementById('qr-container').classList.add('hidden');
+    document.getElementById('input-mesa-qr').value = '';
+    document.getElementById('input-mesa-qr').focus();
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FLUXO CLIENTE — abre o menu (chamado via QR ou diretamente)
+// ─────────────────────────────────────────────────────────────────────────────
+function abrirMenuCliente(mesa) {
+    document.getElementById('setup-login').classList.add('hidden');
+    document.getElementById('label-mesa').textContent = `Mesa ${mesa}`;
     document.getElementById('header-menu').classList.remove('hidden');
     document.getElementById('lista-produtos').classList.remove('hidden');
     document.getElementById('footer-menu').classList.remove('hidden');
     carregarCardapio();
-});
+}
 
-// ─── Carregar Cardápio do Firestore ──────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// CARREGAR CARDÁPIO DO FIRESTORE
+// ─────────────────────────────────────────────────────────────────────────────
 function carregarCardapio() {
     db.collection('cardapio').orderBy('nome').onSnapshot(snapshot => {
         produtosCache = {};
@@ -31,15 +190,16 @@ function carregarCardapio() {
             if (!produtosCache[item.categoria]) produtosCache[item.categoria] = [];
             produtosCache[item.categoria].push(item);
         });
-        // Renderizar a primeira categoria ativa
         const catAtiva = document.querySelector('.cat-btn.text-orange-600')?.dataset.cat || 'entradas';
         renderizarProdutos(catAtiva);
     });
 }
 
-// ─── Renderizar Produtos por Categoria ───────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// RENDERIZAR PRODUTOS
+// ─────────────────────────────────────────────────────────────────────────────
 function renderizarProdutos(categoria) {
-    const lista = document.getElementById('lista-produtos');
+    const lista    = document.getElementById('lista-produtos');
     const produtos = produtosCache[categoria] || [];
     lista.innerHTML = '';
 
@@ -50,28 +210,45 @@ function renderizarProdutos(categoria) {
 
     produtos.forEach(item => {
         const qtd = carrinho.find(c => c.id === item.id)?.quantidade || 0;
+
+        const temImagem = item.imagem && item.imagem.trim() !== '';
+        const imgTag = temImagem
+            ? `<img src="${item.imagem}" alt="${item.nome}"
+                    class="w-full h-40 object-cover"
+                    onerror="this.style.display='none'">`
+            : '';
+
+        const ingTag = item.ingredientes
+            ? `<p class="text-xs text-gray-400 mt-1 leading-snug">${item.ingredientes}</p>`
+            : '';
+
         lista.innerHTML += `
-        <div class="bg-white rounded-2xl shadow-sm p-4 flex justify-between items-center gap-4">
-            <div class="flex-1">
-                <h3 class="font-bold text-gray-800">${item.nome}</h3>
-                <p class="text-orange-500 font-semibold mt-1">R$ ${parseFloat(item.preco).toFixed(2)}</p>
-            </div>
-            <div class="flex items-center gap-2">
-                ${qtd > 0 ? `
-                <button onclick="alterarQtd('${item.id}', -1)"
-                        class="w-8 h-8 rounded-full bg-orange-100 text-orange-600 font-bold flex items-center justify-center active:scale-90 transition-transform">−</button>
-                <span class="font-bold text-gray-800 w-4 text-center">${qtd}</span>
-                ` : ''}
-                <button onclick="alterarQtd('${item.id}', 1)"
-                        class="w-8 h-8 rounded-full bg-orange-500 text-white font-bold flex items-center justify-center active:scale-90 transition-transform">+</button>
+        <div class="bg-white rounded-2xl shadow-sm overflow-hidden flex flex-col">
+            ${imgTag}
+            <div class="p-4 flex justify-between items-start gap-4 flex-1">
+                <div class="flex-1 min-w-0">
+                    <h3 class="font-bold text-gray-800">${item.nome}</h3>
+                    ${ingTag}
+                    <p class="text-orange-500 font-semibold mt-2">R$ ${parseFloat(item.preco).toFixed(2)}</p>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    ${qtd > 0 ? `
+                    <button onclick="alterarQtd('${item.id}', -1)"
+                            class="w-8 h-8 rounded-full bg-orange-100 text-orange-600 font-bold flex items-center justify-center active:scale-90 transition-transform">−</button>
+                    <span class="font-bold text-gray-800 w-4 text-center">${qtd}</span>
+                    ` : ''}
+                    <button onclick="alterarQtd('${item.id}', 1)"
+                            class="w-8 h-8 rounded-full bg-orange-500 text-white font-bold flex items-center justify-center active:scale-90 transition-transform">+</button>
+                </div>
             </div>
         </div>`;
     });
 }
 
-// ─── Alterar Quantidade no Carrinho ──────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// ALTERAR QUANTIDADE NO CARRINHO
+// ─────────────────────────────────────────────────────────────────────────────
 window.alterarQtd = (id, delta) => {
-    // Encontrar o item em qualquer categoria
     let itemInfo = null;
     for (const cat of Object.values(produtosCache)) {
         itemInfo = cat.find(p => p.id === id);
@@ -88,38 +265,38 @@ window.alterarQtd = (id, delta) => {
     }
 
     atualizarBadge();
-    // Re-renderizar a categoria atual
     const catAtiva = document.querySelector('.cat-btn.text-orange-600')?.dataset.cat || 'entradas';
     renderizarProdutos(catAtiva);
 };
 
-// ─── Badge do Carrinho ───────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// BADGE DO CARRINHO
+// ─────────────────────────────────────────────────────────────────────────────
 function atualizarBadge() {
     const total = carrinho.reduce((acc, i) => acc + i.quantidade, 0);
     document.getElementById('badge-carrinho').textContent = total;
 }
 
-// ─── Navegação por Categorias ────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// NAVEGAÇÃO POR CATEGORIAS
+// ─────────────────────────────────────────────────────────────────────────────
 document.getElementById('menu-categorias').addEventListener('click', e => {
     const btn = e.target.closest('.cat-btn');
     if (!btn) return;
-
     document.querySelectorAll('.cat-btn').forEach(b => {
         b.classList.remove('text-orange-600');
         b.classList.add('text-gray-600');
     });
     btn.classList.add('text-orange-600');
     btn.classList.remove('text-gray-600');
-
     renderizarProdutos(btn.dataset.cat);
 });
 
-// ─── Modal do Carrinho ───────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// MODAL DO CARRINHO
+// ─────────────────────────────────────────────────────────────────────────────
 document.getElementById('btn-finalizar').addEventListener('click', () => {
-    if (carrinho.length === 0) {
-        alert('🛒 Seu carrinho está vazio!');
-        return;
-    }
+    if (carrinho.length === 0) { alert('🛒 Seu carrinho está vazio!'); return; }
     renderizarCarrinho();
     document.getElementById('modal-carrinho').classList.remove('hidden');
 });
@@ -129,9 +306,8 @@ document.getElementById('fechar-modal').addEventListener('click', () => {
 });
 
 document.getElementById('modal-carrinho').addEventListener('click', e => {
-    if (e.target === document.getElementById('modal-carrinho')) {
+    if (e.target === document.getElementById('modal-carrinho'))
         document.getElementById('modal-carrinho').classList.add('hidden');
-    }
 });
 
 function renderizarCarrinho() {
@@ -168,7 +344,9 @@ window.alterarQtdModal = (id, delta) => {
     renderizarCarrinho();
 };
 
-// ─── Confirmar Pedido ────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// CONFIRMAR PEDIDO
+// ─────────────────────────────────────────────────────────────────────────────
 document.getElementById('confirmar-pedido').addEventListener('click', async () => {
     if (carrinho.length === 0) return;
 
@@ -176,8 +354,8 @@ document.getElementById('confirmar-pedido').addEventListener('click', async () =
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i> Enviando...';
 
-    const obs = document.getElementById('obs-pedido').value.trim();
-    const agora = new Date();
+    const obs          = document.getElementById('obs-pedido').value.trim();
+    const agora        = new Date();
     const horaFormatada = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
     try {
@@ -194,11 +372,8 @@ document.getElementById('confirmar-pedido').addEventListener('click', async () =
         atualizarBadge();
         document.getElementById('obs-pedido').value = '';
         document.getElementById('modal-carrinho').classList.add('hidden');
-
-        // Re-renderizar a categoria atual para zerar quantidades
         const catAtiva = document.querySelector('.cat-btn.text-orange-600')?.dataset.cat || 'entradas';
         renderizarProdutos(catAtiva);
-
         alert('✅ Pedido enviado com sucesso! Aguarde.');
     } catch (err) {
         console.error('Erro ao enviar pedido:', err);

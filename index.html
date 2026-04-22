@@ -6,25 +6,177 @@
     <title>Menu Digital</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <link rel="stylesheet" href="Style.css">
+    <style>
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to   { opacity: 1; }
+        }
+        .animate-slide-up { animation: slideUp .35s ease forwards; }
+        .animate-fade-in  { animation: fadeIn .4s ease forwards; }
+
+        /* Print: show only the QR block */
+        @media print {
+            body > *:not(#print-area) { display: none !important; }
+            #print-area {
+                display: flex !important;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                padding: 40px;
+            }
+        }
+    </style>
 </head>
 <body class="bg-gray-100 pb-24">
 
-    <!-- Tela inicial: número da mesa -->
-    <section id="setup-mesa" class="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center p-6 text-center">
-        <div class="w-full max-w-sm">
-            <i class="fas fa-utensils text-5xl text-orange-500 mb-6"></i>
-            <h1 class="text-3xl font-bold mb-2">Bem-vindo!</h1>
-            <p class="text-gray-500 mb-8">Digite o número da mesa para começar.</p>
-            <input type="number" id="mesa-input"
-                   placeholder="Ex: 05"
-                   class="border-2 border-orange-200 focus:border-orange-500 outline-none p-4 rounded-2xl w-full mb-4 text-center text-2xl font-bold transition-all">
-            <button id="btn-abrir-comanda"
-                    class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 px-8 rounded-2xl shadow-lg w-full transition-transform active:scale-95">
-                ABRIR COMANDA
+    <!-- ══════════════════════════════════════════════════════
+         TELA 1 — Login do Garçom
+    ══════════════════════════════════════════════════════ -->
+    <section id="setup-login" class="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-full max-w-sm animate-slide-up">
+
+            <!-- Logo / ícone -->
+            <div class="w-20 h-20 rounded-3xl bg-orange-500 flex items-center justify-center mx-auto mb-6 shadow-lg shadow-orange-200">
+                <i class="fas fa-user-tie text-white text-3xl"></i>
+            </div>
+
+            <h1 class="text-3xl font-bold text-gray-800 mb-1">Acesso Garçom</h1>
+            <p class="text-gray-400 mb-8 text-sm">Entre com suas credenciais para gerar comandas.</p>
+
+            <div class="space-y-3 text-left">
+                <div class="relative">
+                    <i class="fas fa-user absolute left-4 top-1/2 -translate-y-1/2 text-gray-300"></i>
+                    <input type="text" id="login-usuario" placeholder="Usuário"
+                           class="border-2 border-gray-100 focus:border-orange-400 outline-none p-4 pl-11 rounded-2xl w-full text-base transition-all bg-gray-50 focus:bg-white">
+                </div>
+                <div class="relative">
+                    <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-gray-300"></i>
+                    <input type="password" id="login-senha" placeholder="Senha"
+                           class="border-2 border-gray-100 focus:border-orange-400 outline-none p-4 pl-11 rounded-2xl w-full text-base transition-all bg-gray-50 focus:bg-white">
+                </div>
+            </div>
+
+            <p id="login-erro" class="text-red-500 text-sm mt-3 hidden flex items-center gap-1 justify-center">
+                <i class="fas fa-exclamation-circle"></i> <span id="login-erro-msg">Usuário ou senha incorretos.</span>
+            </p>
+
+            <button id="btn-login"
+                    class="mt-5 bg-orange-500 hover:bg-orange-600 text-white font-bold py-4 rounded-2xl shadow-lg shadow-orange-100 w-full transition-all active:scale-95">
+                ENTRAR
             </button>
+
+            <p class="text-xs text-gray-300 mt-6">
+                Acesso restrito à equipe do estabelecimento.
+            </p>
         </div>
     </section>
+
+
+    <!-- ══════════════════════════════════════════════════════
+         TELA 2 — Painel do Garçom (gerar QR Code)
+    ══════════════════════════════════════════════════════ -->
+    <section id="waiter-dashboard" class="fixed inset-0 bg-gray-50 z-50 flex flex-col hidden">
+
+        <!-- Header do painel -->
+        <div class="bg-white shadow-sm px-4 py-3 flex items-center justify-between sticky top-0">
+            <div>
+                <h1 class="text-lg font-bold text-gray-800">Painel do Garçom</h1>
+                <p id="label-garcom-logado" class="text-xs text-orange-500 font-medium"></p>
+            </div>
+            <button id="btn-logout"
+                    class="w-9 h-9 rounded-full bg-gray-100 hover:bg-red-50 text-gray-400 hover:text-red-500 flex items-center justify-center transition-colors"
+                    title="Sair">
+                <i class="fas fa-sign-out-alt"></i>
+            </button>
+        </div>
+
+        <!-- Conteúdo do painel -->
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+            <!-- Card: Gerar Comanda -->
+            <div class="bg-white rounded-2xl shadow-sm p-5">
+                <h2 class="font-bold text-gray-700 mb-1 flex items-center gap-2">
+                    <span class="w-8 h-8 bg-orange-100 text-orange-500 rounded-xl flex items-center justify-center text-sm">
+                        <i class="fas fa-qrcode"></i>
+                    </span>
+                    Gerar Nova Comanda
+                </h2>
+                <p class="text-xs text-gray-400 mb-4">Informe o número da mesa para gerar o QR Code do cliente.</p>
+
+                <div class="flex gap-3">
+                    <input type="number" id="input-mesa-qr" placeholder="Nº da Mesa" min="1"
+                           class="border-2 border-orange-100 focus:border-orange-400 outline-none p-3 rounded-xl flex-1 text-center text-2xl font-bold transition-all bg-gray-50 focus:bg-white">
+                    <button id="btn-gerar-qr"
+                            class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-6 rounded-xl active:scale-95 transition-all shadow-sm">
+                        <i class="fas fa-magic mr-1"></i> Gerar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Card: QR Code gerado -->
+            <div id="qr-container" class="bg-white rounded-2xl shadow-sm p-6 hidden animate-fade-in">
+                <div class="text-center">
+                    <div class="inline-flex items-center gap-2 bg-orange-50 text-orange-600 font-bold px-4 py-1.5 rounded-full text-sm mb-5">
+                        <i class="fas fa-chair"></i>
+                        <span id="label-mesa-qr">Mesa —</span>
+                    </div>
+
+                    <!-- QR Code renderizado aqui -->
+                    <div id="qrcode" class="flex justify-center mb-4"></div>
+
+                    <p class="text-xs text-gray-400 mb-5 leading-relaxed">
+                        Entregue esta comanda ao cliente. <br>
+                        Ao escanear, o menu abrirá diretamente na mesa correta.
+                    </p>
+
+                    <div class="flex gap-3 justify-center">
+                        <button id="btn-imprimir-qr"
+                                class="border-2 border-orange-400 text-orange-500 hover:bg-orange-50 font-bold py-2.5 px-5 rounded-xl active:scale-95 transition-all text-sm">
+                            <i class="fas fa-print mr-2"></i>Imprimir
+                        </button>
+                        <button id="btn-nova-mesa"
+                                class="bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-2.5 px-5 rounded-xl active:scale-95 transition-all text-sm">
+                            <i class="fas fa-plus mr-2"></i>Nova Mesa
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dica de uso -->
+            <div class="bg-blue-50 rounded-2xl p-4 flex gap-3 items-start">
+                <i class="fas fa-lightbulb text-blue-400 mt-0.5"></i>
+                <div>
+                    <p class="text-sm font-semibold text-blue-700">Como funciona?</p>
+                    <p class="text-xs text-blue-500 mt-1 leading-relaxed">
+                        Gere um QR Code por mesa. O cliente escaneia com a câmera do celular e o cardápio abre automaticamente vinculado à mesa certa.
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+
+    <!-- ══════════════════════════════════════════════════════
+         ÁREA DE IMPRESSÃO (invisível na tela, só no print)
+    ══════════════════════════════════════════════════════ -->
+    <div id="print-area" class="hidden" style="text-align:center; padding:40px; font-family:sans-serif;">
+        <p style="font-size:22px; font-weight:700; margin-bottom:4px;">🍽️ Menu Digital</p>
+        <p id="print-label-mesa" style="font-size:16px; color:#f97316; font-weight:600; margin-bottom:20px;"></p>
+        <div id="print-qrcode" style="display:inline-block;"></div>
+        <p style="font-size:13px; color:#9ca3af; margin-top:16px;">Escaneie para ver o cardápio</p>
+    </div>
+
+
+    <!-- ══════════════════════════════════════════════════════
+         MENU DO CLIENTE (ativado via QR Code)
+    ══════════════════════════════════════════════════════ -->
 
     <!-- Header com categorias -->
     <header id="header-menu" class="bg-white shadow-sm sticky top-0 z-40 hidden">
@@ -33,13 +185,13 @@
         </div>
         <div class="flex overflow-x-auto p-3 space-x-3" id="menu-categorias">
             <button data-cat="entradas" class="cat-btn font-semibold text-orange-600 whitespace-nowrap">Entradas</button>
-            <button data-cat="pizzas" class="cat-btn font-semibold whitespace-nowrap">Pizzas</button>
+            <button data-cat="pizzas"   class="cat-btn font-semibold whitespace-nowrap">Pizzas</button>
             <button data-cat="mexicana" class="cat-btn font-semibold whitespace-nowrap">Mexicana</button>
-            <button data-cat="bebidas" class="cat-btn font-semibold whitespace-nowrap">Bebidas</button>
+            <button data-cat="bebidas"  class="cat-btn font-semibold whitespace-nowrap">Bebidas</button>
         </div>
     </header>
 
-    <main id="lista-produtos" class="p-4 space-y-4 hidden"></main>
+    <main id="lista-produtos" class="p-4 hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></main>
 
     <!-- Footer fixo -->
     <footer id="footer-menu" class="fixed bottom-0 left-0 right-0 bg-white border-t p-2 flex justify-between items-center shadow-2xl hidden h-20">
@@ -86,50 +238,59 @@
         </div>
     </div>
 
+
     <!-- ── Firebase ─────────────────────────────────────────────────────── -->
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
     <script>
-        // ⚠️ Substitua pelos dados do seu projeto no Console do Firebase
         const firebaseConfig = {
-  apiKey: "AIzaSyA7eSsJzHWW0K-eYKHNhRTDtJZ8Z5OCGc0",
-  authDomain: "hunger-and-food.firebaseapp.com",
-  databaseURL: "https://hunger-and-food-default-rtdb.firebaseio.com",
-  projectId: "hunger-and-food",
-  storageBucket: "hunger-and-food.firebasestorage.app",
-  messagingSenderId: "115214110054",
-  appId: "1:115214110054:web:aecae3e91393b701478ca7",
-  measurementId: "G-R3FD0GF0V9"
-};
-
+            apiKey: "AIzaSyA7eSsJzHWW0K-eYKHNhRTDtJZ8Z5OCGc0",
+            authDomain: "hunger-and-food.firebaseapp.com",
+            databaseURL: "https://hunger-and-food-default-rtdb.firebaseio.com",
+            projectId: "hunger-and-food",
+            storageBucket: "hunger-and-food.firebasestorage.app",
+            messagingSenderId: "115214110054",
+            appId: "1:115214110054:web:aecae3e91393b701478ca7",
+            measurementId: "G-R3FD0GF0V9"
+        };
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
     </script>
 
     <script>
-        // Helpers globais do footer
         function chamarGarcom() {
-            if (typeof mesaAtual !== 'undefined' && mesaAtual) {
+            const mesa = window.mesaAtual;
+            if (mesa) {
                 db.collection('notificacoes').add({
-                    tipo: 'garcom',
-                    mesa: mesaAtual,
+                    tipo: 'garcom', mesa, lida: false,
                     timestamp: firebase.firestore.FieldValue.serverTimestamp()
                 });
                 alert('🔔 Garçom chamado! Aguarde um momento.');
             }
         }
         function pedirConta() {
-            if (typeof mesaAtual !== 'undefined' && mesaAtual) {
+            const mesa = window.mesaAtual;
+            if (mesa) {
                 db.collection('notificacoes').add({
-                    tipo: 'conta',
-                    mesa: mesaAtual,
+                    tipo: 'conta', mesa, lida: false,
                     timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                }).then(() => {
+                    alert('💰 Solicitação de conta enviada! Aguarde.');
+                }).catch(err => {
+                    console.error('Erro ao enviar notificação:', err);
+                    alert('❌ Erro ao enviar solicitação. Verifique sua conexão.');
                 });
-                alert('💰 Solicitação de conta enviada! Aguarde.');
+            } else {
+                alert('⚠️ Mesa não identificada. Recarregue a página.');
             }
         }
     </script>
 
     <script src="section.js"></script>
+
+    <footer class="text-center py-4 text-xs text-gray-400">
+        © 2025 Copyright by <span class="font-semibold text-orange-400">Guilherme Fernandes de Lima</span>. Todos os direitos reservados.
+    </footer>
+
 </body>
 </html>
